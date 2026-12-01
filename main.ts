@@ -29,12 +29,18 @@ if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), joi
 // restrictive umask (0600/0700) would be unreadable to it: give every file
 // 0644 and every directory 0755, after the copies and again after the
 // dossier is written, so nothing in /output is left unreadable.
+// The grader owns /output (root-owned, mode 0777) and runs as uid 65534, so
+// chmod on the output root itself fails with EPERM: never chmod the directory
+// passed in, only the entries inside it.
 function normalisePermissions(dir: string): void {
-  chmodSync(dir, 0o755);
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) normalisePermissions(path);
-    else if (entry.isFile()) chmodSync(path, 0o644);
+    if (entry.isDirectory()) {
+      chmodSync(path, 0o755);
+      normalisePermissions(path);
+    } else if (entry.isFile()) {
+      chmodSync(path, 0o644);
+    }
   }
 }
 normalisePermissions(out);
